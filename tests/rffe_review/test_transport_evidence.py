@@ -214,3 +214,43 @@ def test_failure_and_unattempted(archive: Path) -> None:
     rehash(archive)
     with pytest.raises(ValueError, match="inventory"):
         audit_transport(archive, input_bytes, payloads)
+
+
+@pytest.mark.parametrize(
+    ("filename", "duplicate"),
+    [
+        ("capture_manifest.json", '"status": "finished_with_failures", '),
+        ("capture_started.json", '"service_url": "http://example.invalid/", '),
+        ("SYNTHETIC_A_transport.json", '"tls_certificate_verification_required": false, '),
+    ],
+)
+def test_ambiguous_json_even_rehashed(archive: Path, filename: str, duplicate: str) -> None:
+    path = archive / filename
+    path.write_text("{" + duplicate + path.read_text(encoding="utf-8")[1:], encoding="utf-8")
+    if filename != "capture_manifest.json":
+        rehash(archive)
+    with pytest.raises(ValueError, match="Duplicate JSON key"):
+        audit(archive)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("attempted_count", True), ("captured_count", 1.0), ("failed_or_not_attempted_count", False)],
+)
+def test_noninteger_manifest_counts(archive: Path, field: str, value: object) -> None:
+    final = archive / "capture_manifest.json"
+    save(final, {**load(final), field: value})
+    with pytest.raises(ValueError, match="terminal counts"):
+        audit(archive)
+
+
+@pytest.mark.parametrize("field", ["body_size_bytes", "http_status"])
+def test_noninteger_response_metadata(archive: Path, field: str) -> None:
+    path = archive / "SYNTHETIC_A_transport.json"
+    meta = load(path)
+    value = meta[field]
+    assert isinstance(value, int)
+    save(path, {**meta, field: float(value)})
+    rehash(archive)
+    with pytest.raises(ValueError):
+        audit(archive)

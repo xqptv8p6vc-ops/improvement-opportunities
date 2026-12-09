@@ -15,7 +15,15 @@ def sha(data: bytes) -> str:
 
 
 def object_record(data: bytes) -> dict[str, object]:
-    value: object = json.loads(data)
+    def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        record: dict[str, object] = {}
+        for key, item in pairs:
+            if key in record:
+                raise ValueError(f"Duplicate JSON key: {key}")
+            record[key] = item
+        return record
+
+    value: object = json.loads(data, object_pairs_hook=unique)
     if not isinstance(value, dict):
         raise ValueError("Expected JSON object")
     return cast(dict[str, object], value)
@@ -106,7 +114,11 @@ def audit_transport(capture: Path, input_bytes: bytes, payloads: dict[str, dict[
         body = files.get(body_name)
         raw = files.get(raw_name)
         complete = meta.get("body_complete")
-        if type(complete) is not bool or meta.get("body_size_bytes") != len(body or b""):
+        if (
+            type(complete) is not bool
+            or type(meta.get("body_size_bytes")) is not int
+            or meta.get("body_size_bytes") != len(body or b"")
+        ):
             raise ValueError("Invalid response length or completeness declaration")
         if raw is not None:
             encoding = meta.get("text_encoding")
@@ -118,6 +130,9 @@ def audit_transport(capture: Path, input_bytes: bytes, payloads: dict[str, dict[
                 raise ValueError("Invalid declared replay encoding") from exc
             if replay != raw:
                 raise ValueError("Replay text differs from captured entity")
+        http_status = meta.get("http_status")
+        if http_status is not None and type(http_status) is not int:
+            raise ValueError("HTTP status must be an integer or null")
         outcome = meta.get("outcome")
         if not isinstance(outcome, str):
             raise ValueError("Unknown terminal capture outcome")
@@ -133,6 +148,9 @@ def audit_transport(capture: Path, input_bytes: bytes, payloads: dict[str, dict[
     attempted = sum(value != "not_attempted" for value in outcomes.values())
     if (
         set(files) - allowed
+        or type(manifest.get("attempted_count")) is not int
+        or type(manifest.get("captured_count")) is not int
+        or type(manifest.get("failed_or_not_attempted_count")) is not int
         or manifest.get("attempted_count") != attempted
         or manifest.get("captured_count") != captured
         or manifest.get("failed_or_not_attempted_count") != len(names) - captured
