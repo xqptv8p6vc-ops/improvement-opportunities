@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
 from math import exp, isfinite, log
@@ -35,7 +37,17 @@ class ARR87Curve:
             raise ValueError("Exact ARR87 ARI required, never AEP or EY")
         if not 5 <= event.duration_min <= 4320:
             raise ValueError("Duration outside published ARR87 5 minute to 72 hour range")
-        x = log(event.duration_min / 60)
+        return self.intensity_at_hours(event.duration_min / 60)
+
+    def intensity_at_hours(self, duration_hours: float) -> float:
+        """Evaluate the saved ARI curve at an exact continuous duration in hours."""
+        if (
+            type(duration_hours) not in (int, float)
+            or not isfinite(duration_hours)
+            or not 5 / 60 <= duration_hours <= 72
+        ):
+            raise ValueError("Duration outside published ARR87 5 minute to 72 hour range")
+        x = log(duration_hours)
         log_i = 0.0
         for coefficient in reversed(self.coefficients):
             log_i = log_i * x + coefficient
@@ -84,6 +96,39 @@ def qualify_arr87_curves(
     The caller transcribes/reads the actual source coefficient table and
     independently verifies it. This is not an ARR87 live response parser.
     """
+    index = _qualified_curve_index(
+        curves,
+        receipt,
+        raw_path,
+        requested=requested,
+        required_provider_version=required_provider_version,
+        as_of=as_of,
+        max_age_days=max_age_days,
+        reference_only=reference_only,
+    )
+    if not events or len(set(events)) != len(events):
+        raise ValueError("Missing or duplicate requested ARR87 events")
+    rows: list[IFDRow] = []
+    for event in events:
+        curve = index.get(event.frequency)
+        if curve is None:
+            raise ValueError("Missing exact ARR87 ARI coefficient curve")
+        rows.append(IFDRow(event, curve.intensity(event), "mm/h"))
+    return ARR87Result(requested, receipt, tuple(curves), tuple(rows), as_of, max_age_days, reference_only)
+
+
+def _qualified_curve_index(
+    curves: Sequence[ARR87Curve],
+    receipt: Receipt,
+    raw_path: Path,
+    *,
+    requested: Location,
+    required_provider_version: str,
+    as_of: date,
+    max_age_days: int,
+    reference_only: bool,
+) -> dict[float, ARR87Curve]:
+    """Shared receipt and archived-node gate for both legacy curve interfaces."""
     if (receipt.dataset, receipt.source_key, receipt.data_version, receipt.provider_version, receipt.units) != (
         "ARR1987_polynomial",
         "BoM ARR87 coefficients",
@@ -99,15 +144,119 @@ def qualify_arr87_curves(
     index: dict[float, ARR87Curve] = {c.ari_year: c for c in curves}
     if not index or len(index) != len(curves):
         raise ValueError("Missing or duplicate ARR87 curves")
-    if not events or len(set(events)) != len(events):
+    return index
+
+
+@dataclass(frozen=True)
+class ARR87ContinuousEvent:
+    """An original ARI and unrounded method duration in hours, with its derivation reference."""
+
+    duration_hours: float
+    ari_year: int
+    duration_source: str
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.duration_hours) not in (int, float)
+            or not isfinite(self.duration_hours)
+            or not 5 / 60 <= self.duration_hours <= 72
+        ):
+            raise ValueError("Duration outside published ARR87 5 minute to 72 hour range")
+        if type(self.ari_year) is not int or self.ari_year not in _STANDARD_ARI:
+            raise ValueError("Only published ARR87 standard ARIs are supported")
+        if not self.duration_source.strip():
+            raise ValueError("Record method-specific duration provenance")
+
+    @property
+    def duration_min(self) -> float:
+        return self.duration_hours * 60
+
+
+@dataclass(frozen=True)
+class ARR87ContinuousRow:
+    event: ARR87ContinuousEvent
+    intensity_mm_per_hour: float
+
+    @property
+    def depth_mm(self) -> float:
+        return self.intensity_mm_per_hour * self.event.duration_hours
+
+
+@dataclass(frozen=True)
+class ARR87ContinuousResult:
+    requested: Location
+    receipt: Receipt
+    curves: tuple[ARR87Curve, ...]
+    rows: tuple[ARR87ContinuousRow, ...]
+    as_of: date
+    max_age_days: int
+    reference_only: bool
+
+    @property
+    def status(self) -> str:
+        return "reference_only" if self.reference_only else "input_checks_passed_not_engineering_approved"
+
+    def write_manifest(self, path: Path) -> str:
+        """Retain exact historical duration, ARI, source and evaluated rainfall; never overwrite."""
+        payload = {
+            "schema": "arr1987-continuous-curve-v1",
+            "product": "ARR1987",
+            "frequency_kind": "ARI_year",
+            "spatial_basis": "point",
+            "climate_adjusted": False,
+            "arf_adjusted": False,
+            "requested": asdict(self.requested),
+            "receipt": asdict(self.receipt),
+            "curves": [asdict(curve) for curve in self.curves],
+            "records": [
+                {**asdict(row), "duration_min": row.event.duration_min, "depth_mm": row.depth_mm} for row in self.rows
+            ],
+            "as_of": self.as_of.isoformat(),
+            "max_age_days": self.max_age_days,
+            "reference_only": self.reference_only,
+            "status": self.status,
+        }
+        raw = (json.dumps(payload, sort_keys=True, indent=2, allow_nan=False, default=str) + "\n").encode("utf-8")
+        with path.open("xb") as stream:
+            stream.write(raw)
+        return hashlib.sha256(raw).hexdigest()
+
+
+def qualify_arr87_continuous_curves(
+    curves: Sequence[ARR87Curve],
+    receipt: Receipt,
+    raw_path: Path,
+    *,
+    requested: Location,
+    events: Sequence[ARR87ContinuousEvent],
+    required_provider_version: str,
+    as_of: date,
+    max_age_days: int,
+    reference_only: bool = False,
+) -> ARR87ContinuousResult:
+    """Historical PRM handoff only; no tc formula, rounding, ARF, climate or discharge."""
+    index = _qualified_curve_index(
+        curves,
+        receipt,
+        raw_path,
+        requested=requested,
+        required_provider_version=required_provider_version,
+        as_of=as_of,
+        max_age_days=max_age_days,
+        reference_only=reference_only,
+    )
+    if not events or len({(event.duration_hours, event.ari_year) for event in events}) != len(events):
         raise ValueError("Missing or duplicate requested ARR87 events")
-    rows: list[IFDRow] = []
+    rows: list[ARR87ContinuousRow] = []
     for event in events:
-        curve = index.get(event.frequency)
+        curve = index.get(event.ari_year)
         if curve is None:
             raise ValueError("Missing exact ARR87 ARI coefficient curve")
-        rows.append(IFDRow(event, curve.intensity(event), "mm/h"))
-    return ARR87Result(requested, receipt, tuple(curves), tuple(rows), as_of, max_age_days, reference_only)
+        row = ARR87ContinuousRow(event, curve.intensity_at_hours(event.duration_hours))
+        if not isfinite(row.depth_mm) or row.depth_mm <= 0:
+            raise ValueError("Invalid normalized ARR87 depth")
+        rows.append(row)
+    return ARR87ContinuousResult(requested, receipt, tuple(curves), tuple(rows), as_of, max_age_days, reference_only)
 
 
 def _verify_node(node: Location, requested: Location) -> None:

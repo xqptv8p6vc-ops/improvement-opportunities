@@ -458,3 +458,58 @@ Remaining actual WA acquisition/provider datum/permission/regions and
 method-specific legacy/MAR and ancillary adoption, private authorised
 catchment review and Ryan's approval. Keep #9 open and #13 draft; no
 modification to #5, no merge or promotion.
+
+
+## 9 December 2026 — Datapack ownership and continuous historical duration
+
+Assigned continuation #9, existing draft #13 from `90ad1ef21e92f573b306e6705ad322050a8917ce`.
+Current main `e7e89b5bc38e181a85d8519cde0bc4b69e3d3ee5`; compared original
+base to main, only shared register/instructions changes. Other open PRs
+#3/#5/#11/#12/#14/#16/#19/#20/#23 checked for rainfall path overlap: none.
+Reviewed AGENTS, development guide, register and active links IMP-037/039/053.
+No shared config, register, other PR or upstream code edits.
+
+Ryan main `922927a26bad1272d7a008109c289f2b6e471f2f`; #370 merged
+`3090d040f2a4c10159080039d49069bb7ebb6c1a`, acquisition handoff only.
+Datapack old name resolves to canonical Chain-Frost/hydrology-datapack
+(ID 1475251203), main `9a2e2f976f5a9971ed9b9e4b436dcee3e48de5c6`.
+Reviewed #17/#18/#19/#20/#21, #23 head `954d9d64f41c228d4415be10f28c36f1b1eeefd4`,
+#22 head `555b31aabe1865c8079ca67203f3abc517e5a5e6` and v1.2 release
+metadata; Toolkit #84 `560f6985f047b63908c80629b0881c3047e2d84e` actual
+registry API and transport scope. Ryan #394 is exact WA NetCDF project
+consumer owner, not a gap to implement here. Ryan #393 covers nested batch
+RecIFD; #390 `d57500b2b242c691bf1ead6feab9b89c7e109ab0` BoM screening
+candidate; PyRORB #409 `01c3806ea048a1440c97c3ff206911ef075e853d` merged
+prepared-reference reader. #369 remains open. #22/PR #23
+`29ab9aa503e7d7f484bd2cf317ca05946345ef85` actual runbook and source
+catalogue confirm PRM exact fractional tc gap, IFM historical MAR and
+method-specific ARI limits. Reuse existing curve evaluator and receipt
+gate; no competing provider/reader, ARF/CC algorithm or regional method.
+
+See [updated availability register and usage](../tools/rainfall-input-qualification.md#9-december-2026--datapack-distribution-and-project-intake-supersedes-acquisition-status-above).
+Current v1.2 published native WA IFD, earlier 403 is historical. Release
+asset metadata verified; direct inventory connector request returned 404,
+local clone DNS failed. Actual payload, inventory contents, local WA
+extraction, donor/production parity and independent regional acceptance
+not run here. Other dataset statuses are deliberately not inferred.
+
+Continuous historical curve API reuses the existing polynomial, preserving
+modern Event integer-duration validation. Added receipt-bound result,
+exact hours and ARI, original and sampled point, tc derivation, normalized
+depth/intensity, explicit no ARF/CC, exclusive-create evidence and duplicate
+event checks. No original WA historical archive data retrieved.
+Independent numerical oracle on local Python 3.13.5: 50-digit Decimal
+direct powers of ln(hours) and exponential using the published Bathurst
+coefficients (not Horner). Expected 0.125 h = 165.34365487386698456 mm/h,
+20.66795685923337307 mm; 1.234567 h = 44.98670378010108013 mm/h,
+55.53909992568805019 mm; 72 h = 2.32959256825412922 mm/h. The prior
+published 0.1 h example gives 181.908588514 mm/h. Arithmetic tolerance
+1e-12 relative (published example half final digit); not hydrological
+precision. Tests cover exact duration/ARI, previous integer contract,
+provenance, stale/unqualified/hash rejection, manifest and boundaries.
+Local repository clone unavailable, Ruff/Pyright/build unavailable in
+this environment; exact-head hosted CI required, no new suite pass
+claimed before results. Prior 93 tests/native reference evidence are
+historical. No source acquisition, client information, external project
+submissions, merge or promotion. #9 stays open; #13 draft; Ryan approval
+and real authorised local comparison remain necessary.

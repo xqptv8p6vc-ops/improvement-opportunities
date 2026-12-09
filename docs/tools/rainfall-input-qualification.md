@@ -569,3 +569,140 @@ submission; no WA rainfall grids acquired. Do not retry or bypass. Future
 #370 delivery format/region data and original WA holdout remain a separate
 qualification gate. Do not add a mosaic reader or classify ARR regions
 using the ABS state boundary.
+
+
+## 9 December 2026 — Datapack distribution and project intake (supersedes acquisition status above)
+
+The repository formerly named `Chain-Frost/pmp-datapack` now resolves to
+[Hydrology Datapack](https://github.com/Chain-Frost/hydrology-datapack),
+same GitHub ID 1475251203. Ryan Tools [#370](https://github.com/Chain-Frost/ryan-tools/pull/370)
+merged 5 December: Datapack owns acquisition, preparation, admission and
+distribution; Ryan Tools owns consumers and [#369](https://github.com/Chain-Frost/ryan-tools/issues/369)
+provider datum/rounding/access. Datapack [#17](https://github.com/Chain-Frost/hydrology-datapack/issues/17)
+and [#21](https://github.com/Chain-Frost/hydrology-datapack/issues/21) are closed;
+the latter's [publication receipt](https://github.com/Chain-Frost/hydrology-datapack/issues/21#issuecomment-7502555727)
+transfers remaining consumer work to [Ryan Tools #394](https://github.com/Chain-Frost/ryan-tools/issues/394).
+The earlier HTTP 403 and zero WA-wide grids statements are historical, not
+the current acquisition status.
+
+### Data availability and ownership register
+
+Statuses separate publication, local preparation, reader capability and
+engineering adoption. No actual release payload opened in this checkpoint.
+Use current [v1.2 release](https://github.com/Chain-Frost/hydrology-datapack/releases/tag/v1.2.0)
+and its exact [inventory](https://github.com/Chain-Frost/hydrology-datapack/releases/download/v1.2.0/datapack-v1.2.json),
+not historical retired release links or automatically selected latest data.
+
+| Input | Availability / qualification as of 9 December | Maintained owner and project-specific route / remaining gate |
+| --- | --- | --- |
+| BoM 2016 WA IFD | Published in v1.2.0 complete profile; owner-approved prepared payload; 522 bands, native EPSG:4283 0.025 degrees. Resource `bom.ifd.wa.2016.depths`, schema `bom.ifd.wa.2016.netcdf-v1`, SHA-256 `aaf1c6eed0eef19fb1117948a8900b0331e8712ba8678e22543fa1dc98fe9f6a`. Transport verified upstream, science/project readback not established here. | Datapack #23 / Toolkit #84 transport; Ryan #394 owns native decoding, exact event selection, weighting and 15-catchment validation. No NetCDF reader in this PR. Existing #13 point CSV/ARR native JSON and original ASCII intake remain bounded alternatives. |
+| Contemporary ARR recommended IFD | Saved point responses supported by upstream reader; native WA pack is not ARR recommended/2030/CC-adjusted rainfall. | PyTUFLOW / Ryan #393, #369; explicitly select product, source date/version and baseline. No automatic substitution or acquisition. |
+| MAR | No verified maintained MAR pack identified; BoM station/AGCD and prospective SILO route in existing catalogue. | Datapack admission if proposed; #13 existing station/annual-mean local raster handoff. Method-specific historical catchment mean and averaging period remain unresolved. |
+| ARR1987 IFD | No maintained archive pack identified; existing saved coefficient/master-chart interfaces. | #9/#13 consumer; #22 method applicability. Prefer authorised archive coefficients, original chart or reviewed retained calculations. No modern IFD or PMP substitute. |
+| Initial/continuing losses | Saved ARR point layers; loss-rate guideline table independently admitted and prepared in Datapack #18 (seven groups, 42 coefficients); not site-specific IL/CL. Exact inclusion in v1.2 not verified from inventory here. | Ryan #317/#319/#322/#323/#324 and PyTUFLOW; need correct jurisdiction, storm/burst/preburst convention, versioned region and adopted IL/CL. |
+| Temporal patterns | Datapack #19 merged preparation and v2 transport; 32 original archives, four authorised-local Parquet payloads; public inclusion in v1.2 not verified. PyRORB #409 merged prepared reader; Ryan #390 candidate for BoM screening. | Use exact prepared-reference JSON and component IDs, `parse_prepared_pattern_reference`; don't duplicate Parquet decoding. Compatible released dependencies and real donor selection/parity evidence still to reconcile. No prepared ARR2026 ArrEngine injection established. |
+| Preburst | Existing saved point layer exact lookup and PyTUFLOW accessors qualified on bounded NSW reference. | Need actual versioned WA source and exact percentile, event, basis and pattern. No double subtraction. |
+| ARF | Existing ARR ARFParams + PyTUFLOW/ Ryan ARF workflow; #13 reference coefficients checked. No confirmed authoritative offline region profile from release inventory. | Preserve exact coefficient group and event/area applicability; no repeat adjustment or new equation. |
+| Climate | Previously admitted `arr.climate.rainfall-rates` and `arr.climate.global-warming`; #18 prepared/admitted loss-rate reference. v1.2 notes include ARR climate references; exact inventory/versions not read here. | Reuse maintained tables and existing climate API; guideline rates and scenario warming are not location-specific provider factors. Record baseline, horizon, SSP/GWL, duration and IL/CL state. |
+| Regional classifications | Datapack #17 reports 55 candidate polygons prepared locally. ABS state boundary is not an ARR loss/TP/ARF or ARR87 region. No authoritative provider-to-polygon selection/coverage confirmation here. | Datapack admission and #369; explicit source-specific classification evidence, boundary uncertainty and reviewed full catchment. Do not infer legacy zones from modern regions. |
+
+Datapack v1.2 release ID 473119258, asset bundle 398,369,252 bytes, SHA-256
+`b2ae9d088bf168d9cc2cbffc943a47d605740def551bd762689dd1f2619ae4ea`.
+Inventory asset SHA-256
+`a91ebc13a48d82c54ee577a5f3a0df99045e3484119c79a0163fef157487dfb7`.
+See [#23 consolidated release record](https://github.com/Chain-Frost/hydrology-datapack/blob/954d9d64f41c228d4415be10f28c36f1b1eeefd4/docs/CONSOLIDATED_RELEASE.md).
+Use the existing official release downloader once in an authorised environment,
+or reuse an already installed pack. For sealed installed data Toolkit
+`RegistrySet.resolve`, `Registry.reference`, `Registry.file_resource` provide
+resource identity and verified path; #84 adds NetCDF transport only, not
+a scientific decoder. Direct inventory access returned 404 via connector
+and local GitHub DNS was unavailable; do not assume individual dataset
+paths, payload hashes beyond the known pins, or NetCDF dimension names.
+
+### Project extraction / integration boundary
+
+1. Bind catchment ID, full polygon hash, reviewed outlet/centroid and CRS
+   to #14 output. Request exact method-specific event/frequency, location
+   role, source version, units, climate basis and spatial basis.
+2. Resolve an exact trusted release/profile/resource/schema and hash using
+   the maintained registry; retain source/notice, retrieval/acquisition
+   evidence and extraction receipt. Distinguish prepared release date from
+   actual acquisition and local receipt dates.
+3. For modern WA IFD use the forthcoming #394 reader and existing #351
+   weighting, not the original ASCII adapter on renamed/reprojected grids.
+   Qualify source-token identities, valid-mask, full coverage and exact
+   events against original native references; preserve depth precision.
+   Handoff normalized rows through existing `normalize_ifd` only after
+   extraction provenance is verified. For large payloads agree the
+   maintained reader's streaming/hash receipt contract before wiring:
+   existing `Receipt.verify` reads whole files. No speculative wrapper
+   or memory-heavy repeated NetCDF reads.
+4. Current ARR/BoM and ancillary paths remain distinct. Use existing
+   receipt/normalization and `check_adjustments`; rebind context and
+   provenance on adjusted output. Never apply ARF or CC twice.
+5. For each regional method distinguish unavailable, reference-only,
+   input-checks-passed and engineering-accepted. Keep unavailable values
+   null/blocked. #22 historical PRM requires original point rainfall
+   intensity at exact calculated duration; IFM does not require IFD,
+   but selected branches require historical catchment MAR. Keep #20
+   reporting schema unchanged pending agreed integration.
+
+### Exact continuous ARR1987 duration handoff (#22)
+
+BoM's [legacy technical help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml)
+gives the saved sixth-degree log-intensity polynomial in log(hours), valid
+from 5 min to 72 h at original standard ARIs. BoM's [FAQ](https://www.bom.gov.au/water/designRainfalls/ifd/ifd-faq.shtml)
+explains why modern IFD cannot substitute for ARR87 PRM calibration.
+The source PRM time of concentration is calculated in hours by the chosen
+regional equation; do not round to integer minutes, select nearest modern
+duration, interpolate across ARIs or recreate a curve from six raw masters.
+The existing integer `Event` remains unchanged for table readers.
+Use the historical-only interface:
+
+```python
+from improvement_opportunities.rainfall_inputs.legacy_arr87 import (
+    ARR87ContinuousEvent,
+    qualify_arr87_continuous_curves,
+)
+
+# reviewed_tc_hours is the exact method output; source ref identifies
+# the equation, catchment inputs, review and unrounded tc calculation.
+event = ARR87ContinuousEvent(reviewed_tc_hours, required_ari, tc_evidence)
+result = qualify_arr87_continuous_curves(
+    saved_curves,
+    receipt,
+    original_coefficients_path,
+    requested=reviewed_point,
+    events=(event,),
+    required_provider_version=reviewed_provider_version,
+    as_of=review_date,
+    max_age_days=approved_max_age,
+)
+intensity_mm_per_hour = result.rows[0].intensity_mm_per_hour
+manifest_sha256 = result.write_manifest(new_private_manifest_path)
+```
+
+Same historical receipt, exact nearest archived node/datum and raw hash
+checks as the existing integer path, shared evaluator. Manifest records
+original hours, equivalent non-rounded minutes, ARI, derivation reference,
+original coefficients, depth/intensity, requested and sampled location,
+source versions, units, status and false ARF/CC flags. Duplicate duration/ARI
+pairs reject even with differing derivation notes. No numerical flow or
+method acceptance. ARR87 curve data may have a wider ARI range than the
+method: #22 must enforce its own supported events (currently 2–50 years)
+and geographical/physical/sampling limits. A 100-year curve fixture tests
+the historical reader, not a permitted regional flow estimate.
+
+Historical acquisition: obtain an authorised original BoM ARR87 coefficient
+export (or agency/library archive), including source edition, native node,
+coordinate datum, original coefficients and original issue/acquisition
+metadata. Independently verify against the original printed table or
+authorised archive; an attested receipt does not prove transcribed values
+came from those bytes. For raw master charts retain separate six intensities,
+skew and F2/F50; don't reconstruct missing curves. If only historical
+manually reviewed event intensity is available, retain exact tc/ARI,
+original source and method review; don't claim curve qualification.
+For #22 obtain Vol. 2 Fig. 5.8 or a defensibly equivalent reviewed historical
+catchment MAR product and period; present-day station or raster climatology
+is not a replacement. Historical input requests require permission; no
+provider submission or confidential site used here.
