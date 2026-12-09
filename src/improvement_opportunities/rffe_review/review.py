@@ -529,6 +529,9 @@ def run_review(handoff: Path, capture: Path, output: Path, *, ryan_script: Path 
                                         "UNSUITABLE": "Official RFFE exclusion: urban development or altered runoff",
                                         "APPLICABILITY_UNVERIFIED": "Missing or unknown applicability evidence",
                                     }[status]
+                                if status == "REVIEW_CANDIDATE" and receipt["source_kind"] != "synthetic":
+                                    status = "UNVERIFIED_EVIDENCE"
+                                    reason = "Pinned Ryan HTTP client is not qualified for secure live retrieval"
                                 if status == "REVIEW_CANDIDATE":
                                     source = (
                                         f"{receipt['source_kind'].upper()} UNAPPROVED CANDIDATE; {receipt['service_url']}; "

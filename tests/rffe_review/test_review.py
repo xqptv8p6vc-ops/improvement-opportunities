@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -518,3 +519,24 @@ def test_raw_replay_schema_shift_optional(case: tuple[Path, Path, Path]) -> None
     receipt(capture, raw_sha256=sha(raw))
     assert review.run_review(handoff, capture, output, ryan_script=Path(source)) == {"INVALID_RESPONSE": 1}
     assert "columns disagree" in rows(output / "catchment_status.csv")[0]["reason"]
+
+
+def test_real_receipt_blocked_even_with_matching_replay(
+    case: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handoff, capture, output = case
+    native_2016_capture(capture)
+    receipt(capture, source_kind="authorized_reference")
+    # Simulate numerical parity to isolate the independent live-transport gate.
+    events = [review.Event(aep, q, lo, hi) for aep, q, lo, hi in EXPECTED]
+
+    def load_replay(_script: Path) -> Callable[[review.Request, bytes, dict[str, str]], list[review.Event]]:
+        def replay(_request: review.Request, _raw: bytes, _schema: dict[str, str]) -> list[review.Event]:
+            return events
+
+        return replay
+
+    monkeypatch.setattr(review, "load_ryan_replay", load_replay)
+    assert review.run_review(handoff, capture, output, ryan_script=Path("synthetic")) == {"UNVERIFIED_EVIDENCE": 1}
+    assert rows(output / "rffe_review_candidate.csv") == []
+    assert "HTTP client" in rows(output / "catchment_status.csv")[0]["reason"]
