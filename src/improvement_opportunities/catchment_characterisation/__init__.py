@@ -194,19 +194,34 @@ def verified_files(run: Path) -> tuple[str, set[str], bool]:
         <= validated
     ):
         raise ValueError("Missing required run artefacts")
+    optional_qa = manifest.get("optional_qa", {})
+    if not isinstance(optional_qa, dict):
+        raise ValueError("Invalid optional QA declaration")
+    qa = cast("dict[object, object]", optional_qa)
+    if any(k not in ("reference", "snap") or not isinstance(v, dict) for k, v in qa.items()):
+        raise ValueError("Invalid optional QA declaration")
+    required_qa = {"qa_diagnostics.json"} if qa else set()
+    if "reference" in qa:
+        required_qa.add("reference_comparison.csv")
+    if "snap" in qa:
+        required_qa.add("snap_sensitivity.csv")
+    if not required_qa <= validated:
+        raise ValueError("Missing sealed optional QA artefacts")
     return manifest_hash, validated, synthetic_data or routing == "synthetic_precomputed"
 
 
-def export_reviewed(run: Path, review: Path, output: Path, *, allow_synthetic: bool = False) -> int:
-    """Export only an explicitly reviewed subset; reject blocked or stale records."""
+def export_reviewed(
+    run: Path, review: Path, output: Path, *, allow_synthetic: bool = False, include_held: bool = False
+) -> int:
+    """Export reviewed inputs, optionally retaining held IDs as non-calculable reporting rows."""
     manifest, files, synthetic = verified_files(run)
     if synthetic and not allow_synthetic:
         raise ValueError("Synthetic runs require explicit allow_synthetic for offline tests only")
     tag = "SYNTHETIC OFFLINE TEST; " if synthetic else ""
     records = index_rows(read_table(run / "characteristics.csv", RECORD_FIELDS))
     reviews = index_rows(read_table(review, REVIEW_FIELDS))
-    if not reviews or not reviews.keys() <= records.keys():
-        raise ValueError("Review must identify at least one existing catchment")
+    if not records or not reviews.keys() <= records.keys() or (not reviews and not include_held):
+        raise ValueError("Review must identify existing catchments (empty only in held-reporting mode)")
     rows: list[dict[str, str]] = []
     for key, approved in reviews.items():
         record = records[key]
@@ -222,8 +237,8 @@ def export_reviewed(run: Path, review: Path, output: Path, *, allow_synthetic: b
         ):
             raise ValueError(f"{key}: invalid regional applicability evidence")
         profile = record["profile_file"]
-        if profile not in files:
-            raise ValueError(f"{key}: missing sealed profile")
+        if profile != f"profile-{key}.csv" or profile not in files:
+            raise ValueError(f"{key}: missing or mismatched sealed profile")
         metrics = profile_metrics(
             [
                 (number(r["distance_m"], "distance"), number(r["elevation_m"], "elevation"))
@@ -248,6 +263,7 @@ def export_reviewed(run: Path, review: Path, output: Path, *, allow_synthetic: b
             if not (-90 < lat < 0 and 0 < lon <= 180):
                 raise ValueError(f"{key}: expected signed southern latitude and eastern longitude")
             row[f"{p}_lat_deg"], row[f"{p}_lon_deg"] = str(lat), str(lon)
+        qa = f"automated QA {record['qa_status']}; original warnings: {record['warnings'] or '(none recorded)'}"
         row.update(
             catchment_id=key,
             region=region,
@@ -257,12 +273,28 @@ def export_reviewed(run: Path, review: Path, output: Path, *, allow_synthetic: b
             eas_m_per_km=str(slope * 1000),
             coordinate_crs="EPSG:4326",
             slope_method="equal_area_mainstream",
-            geometry_source=f"{tag}manifest SHA256 {manifest}; catchments.gpkg; {key}; reviewer {approved['reviewer']}; review {approved['review_evidence']}",
-            slope_source=f"{tag}manifest SHA256 {manifest}; {profile}; outlet-referenced EAS; reviewer {approved['reviewer']}; review {approved['review_evidence']}",
+            geometry_source=f"{tag}manifest SHA256 {manifest}; catchments.gpkg; {key}; reviewer {approved['reviewer']}; review {approved['review_evidence']}; {qa}",
+            slope_source=f"{tag}manifest SHA256 {manifest}; {profile}; outlet-referenced EAS; reviewer {approved['reviewer']}; review {approved['review_evidence']}; {qa}",
         )
         # The consumer may be opened in Excel; no formula-like reviewer inputs.
         if row["region_evidence"].lstrip().startswith(("=", "+", "@", "-")):
             raise ValueError("Unsafe region evidence for CSV")
         rows.append(row)
+    if include_held:
+        for key, record in records.items():
+            if key in reviews:
+                continue
+            # No candidate numbers, regional applicability, or coordinates reach either consumer.
+            held: dict[str, str] = dict.fromkeys(HANDOFF_FIELDS, "")
+            evidence = (
+                f"{tag}ENGINEERING HOLD; manifest SHA256 {manifest}; {key}; "
+                f"automated QA {record['qa_status']}; no manifest-bound approval supplied; "
+                f"original warnings: {record['warnings'] or '(none recorded)'}"
+            )
+            held.update(catchment_id=key, geometry_source=evidence, slope_source=evidence)
+            rows.append(held)
+        # Preserve the original outlet order, not the order of reviewer selections.
+        by_id = index_rows(rows)
+        rows = [by_id[key] for key in records]
     write_table(output, HANDOFF_FIELDS, rows)
     return len(rows)

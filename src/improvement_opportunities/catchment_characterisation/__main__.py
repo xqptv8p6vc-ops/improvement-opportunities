@@ -1,4 +1,4 @@
-"""Export an explicit review subset from a sealed native run."""
+"""Export reviewed inputs or a held-inclusive report from a sealed native run."""
 
 import argparse
 from pathlib import Path
@@ -16,10 +16,17 @@ def main() -> None:
         action="store_true",
         help="Offline fixture tests only; never send synthetic data to services",
     )
-    args = parser.parse_args()
-    print(
-        f"Exported {export_reviewed(args.run, args.review, args.output, allow_synthetic=args.allow_synthetic)} reviewed catchment(s)"
+    parser.add_argument(
+        "--include-held",
+        action="store_true",
+        help="Retain unreviewed or blocked IDs with blank calculation inputs for offline reporting",
     )
+    args = parser.parse_args()
+    count = export_reviewed(
+        args.run, args.review, args.output, allow_synthetic=args.allow_synthetic, include_held=args.include_held
+    )
+    label = "reporting rows (may include engineering holds)" if args.include_held else "reviewed catchment(s)"
+    print(f"Exported {count} {label}")
 
 
 if __name__ == "__main__":
