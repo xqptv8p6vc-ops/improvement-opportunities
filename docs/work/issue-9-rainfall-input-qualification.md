@@ -513,3 +513,50 @@ claimed before results. Prior 93 tests/native reference evidence are
 historical. No source acquisition, client information, external project
 submissions, merge or promotion. #9 stays open; #13 draft; Ryan approval
 and real authorised local comparison remain necessary.
+
+## 9 December — PR #29 integration compatibility and MAR identity guard
+
+User directs actual child-to-parent delivery after component verification
+and owner approval. Integration PR #29 held draft head
+`418f2b9d77101a85699d3d589940c571430de741`, branch
+`feat/issue-24-regional-hydrology-integration`, main
+`e7e89b5bc38e181a85d8519cde0bc4b69e3d3ee5`. Original #13 closed/unmerged,
+fork branch preserved at `48d4884c5c875fa0e8f4cb8a8ae2867bba3e6d47`.
+Attempted reopen of original draft under continuation scope; GitHub HTTP
+422 "state cannot be changed. The repository may be missing relevant data."
+Direct cross-repo compare returned 404; local git DNS failed. No replacement
+PR, force push, retarget or merge attempted. Need owner/GitHub support to
+recover original PR linkage; do not copy the implementation to parent.
+
+Compared actual Git tree blob paths against original common baseline:
+28 rainfall changed paths, nine parent changes including main register
+updates, zero overlap. No rainfall files currently present in parent.
+Checked changed paths of open #3/#5/#16/#19/#20/#23/#27/#28: no overlap.
+This is a path-level assessment, not a proven Git merge or combined test.
+Read #5 methods/workflow at cf0d2c33, #14 runbook at 18bba23f,
+#23 screening at 6ff96efd, #29 work record and existing rainfall modules.
+#5 rainfall is supplementary sample evidence, not regression driver;
+#23 historical MAR / exact tc and native ARI remain separate. #14's
+multi-site polygon layer must be selected per ID. Confirmed Ryan Tools main
+922927a2 `spatial_ifd_catchments.read_catchment_polygon` intentionally unions
+all features. Existing native IFD checks one feature; MAR lacked that
+check. Added a bounded guard before reading the raster, with four portable
+regressions for zero/two features, wrong driver, and single-feature
+forward path. No new GIS algorithm, dependency, shared schema, upstream or
+other PR changes. See the integration handoff in the usage document.
+
+Independent native helper replay, Linux Python 3.13.5/Fiona 1.10.1:
+three synthetic GeoPackage layers containing 0, 1, 2 distinct polygon
+features respectively rejected, accepted, rejected. This exercises the
+exact added helper only, not full MAR raster/receipt pipeline. Independently
+recomputed previous published Bathurst reference using Decimal precision
+50 direct powers: 0.1 h 181.90858851380407 mm/h, 0.125 h
+165.34365487386698 mm/h, 1.234567 h 44.98670378010108 mm/h, 72 h
+2.329592568254129 mm/h; agree with existing test values. Full committed
+pytest/Ruff/Pyright/build and exact-head hosted CI not run; no local
+clone available, dev tools absent, original PR recovery blocked.
+#394 still open/unassigned with no matching implementation PR on Ryan
+main. Actual WA dataset and project extraction, historical data and
+engineering review remain held. No confidential data or new acquisition.
+Issue #9 remains open. Coordinate #29 and #14; retarget original only
+after recovery, exact-head full validation and owner-agreed readiness.

@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import date
 from hashlib import sha256
@@ -292,3 +293,60 @@ def test_short_station_record_warning_and_unversioned_gate(tmp_path: Path) -> No
             max_age_days=0,
             station_years_equivalent=116,
         )
+
+
+@pytest.mark.parametrize(("driver", "feature_count"), [("GPKG", 0), ("GPKG", 2), ("ESRI Shapefile", 1), ("GPKG", 1)])
+def test_mar_requires_single_catchment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, driver: str, feature_count: int
+) -> None:
+    geometry = tmp_path / "catchment.gpkg"
+    geometry.write_bytes(b"synthetic geometry")
+    grid = tmp_path / "mar.tif"
+    grid.write_bytes(b"synthetic raster")
+    location = Location(-30, 120, "EPSG:4283", "catchment", sha256(geometry.read_bytes()).hexdigest())
+    context = MARContext(
+        "MAR grid",
+        "1991-2020",
+        "synthetic-v1",
+        "mm/year",
+        1991,
+        2020,
+        "fixed_calendar_years",
+        "catchment_mean",
+        location,
+        geometry_layer="catchment",
+    )
+
+    class Collection:
+        def __init__(self) -> None:
+            self.driver = driver
+
+        def __len__(self) -> int:
+            return feature_count
+
+    def open_geometry(path: Path, *, layer: str) -> nullcontext[Collection]:
+        assert path == geometry and layer == "catchment"
+        return nullcontext(Collection())
+
+    def open_raster(path: Path) -> None:
+        assert path == grid
+        raise RuntimeError("single-feature gate passed; raster reached")
+
+    def fake_import(name: str) -> SimpleNamespace:
+        if name == "fiona":
+            return SimpleNamespace(open=open_geometry)
+        if name == "rasterio":
+            return SimpleNamespace(open=open_raster)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(climatology, "import_module", fake_import)
+    if driver == "GPKG" and feature_count == 1:
+        with pytest.raises(RuntimeError, match="single-feature gate passed"):
+            read_mar_catchment(
+                grid, geometry, receipt(grid, context), actual=context, required=context, as_of=AS_OF, max_age_days=0
+            )
+    else:
+        with pytest.raises(ValueError, match="exactly one catchment"):
+            read_mar_catchment(
+                grid, geometry, receipt(grid, context), actual=context, required=context, as_of=AS_OF, max_age_days=0
+            )

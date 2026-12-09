@@ -706,3 +706,39 @@ For #22 obtain Vol. 2 Fig. 5.8 or a defensibly equivalent reviewed historical
 catchment MAR product and period; present-day station or raster climatology
 is not a replacement. Historical input requests require permission; no
 provider submission or confidential site used here.
+
+## Integration handoff to Issue #24 / PR #29 (9 December 2026)
+
+Use the reviewed catchment identity from #14 (full upstream polygon, not
+an incremental subarea). The original #14 `catchments.gpkg/full_catchments`
+can hold many catchments. **Do not pass that entire layer to an individual
+rainfall request.** Existing Ryan `read_catchment_polygon` deliberately
+unions all layer features. Native ASCII IFD already refuses multiple
+features; MAR now also requires exactly one feature in its named GeoPackage
+layer before opening the raster. For each eligible ID use maintained QGIS/GIS
+export with an exact ID filter, preserving the full polygon (including
+multipart features and holes); transform explicitly to the source grid CRS
+with a reviewed datum operation, not CRS relabelling. Retain original #14
+manifest/hash, source layer/ID, transformation, selected feature count,
+closed per-ID GeoPackage SHA-256, layer name, and area/geometry reconciliation.
+Use that extract's hash in `Location.geometry_sha256`; the full multi-site
+file hash is not a per-catchment receipt. Do not enrich blocked or
+unreviewed geometry records, even when rainfall is available.
+
+| Consumer | Exact existing handoff | Integration decision |
+| --- | --- | --- |
+| #5 Pilbara Flavell 2000/2006 | Optional `mar_mm`, `rain_12h_50ari_mm`, `rain_24h_50ari_mm`, `rainfall_source` fields in reviewed catchment CSV; code treats these as supplementary sample-domain evidence, not regression inputs. | First offline Pilbara slice may run without them; preserve missing warnings. Populate only separately reviewed method-appropriate annual mean / original 50-year ARI depths at 720/1440 min, with receipt and manifest references. Native BoM AEP/EY is not original 50-year ARI; leave blank rather than silently map 2% AEP. Rainfall can affect sample-screening outcome even though it is not a regression driver. |
+| #23 ARR1987 IFM | `Review.quantities["mar_mm"]` in mm/year, historical `mar_basis` and `mar_source`; screening only. | No design IFD required. No modern MAR replacement. Original historical map period and averaging basis remain unknown. |
+| #23 ARR1987 PRM | Above historical MAR screening, original `ifd_basis`, `ifd_source`, `ifd_qualification`; separate `qualify_arr87_continuous_curves` result at exact tc in hours and ARI. | Keep historical point intensity, original probability basis and manifest; #23 remains METHOD_BLOCKED even when inputs pass. |
+| #12 RFFE | Reviewed source interchange, not our rainfall inputs. | Do not supply inferred rainfall or modify RFFE result; its geometry/coordinates are a separate reviewed input. |
+| #20 reporting / #29 orchestration | Existing #5 run/report schema; rainfall evidence is upstream input provenance. | Keep original artifacts/hashes and explicitly missing data. No invented new method IDs or climate/ARF flags in existing result schema. |
+
+Native Datapack WA point/catchment extraction is still owned by
+[Ryan Tools #394](https://github.com/Chain-Frost/ryan-tools/issues/394);
+no reviewed API found. Until available, use only the existing reviewed
+offline point/ASCII/annual-mean routes as applicable. The first Pilbara
+regression milestone is not blocked by #394, but automatic WA extraction
+and historical regional rainfall acceptance remain open. `reference_only`
+or `input_checks_passed_not_engineering_approved` are not engineering
+approval. All receipt dates, units, source version, exact event and
+adjustment basis must be preserved; do not apply climate/ARF twice.

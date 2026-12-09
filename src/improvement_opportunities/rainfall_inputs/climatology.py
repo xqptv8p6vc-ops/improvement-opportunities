@@ -153,6 +153,14 @@ def qualify_point_mar(
     return MARResult(actual, receipt, value, reference_only, as_of, max_age_days, station_years_equivalent)
 
 
+def _require_single_catchment(path: Path, layer: str) -> None:
+    """Prevent the upstream polygon reader from unioning distinct catchments."""
+    fiona = import_module("fiona")
+    with fiona.open(path, layer=layer) as collection:
+        if collection.driver != "GPKG" or len(collection) != 1:
+            raise ValueError("MAR requires exactly one catchment feature in the selected GeoPackage layer")
+
+
 def read_mar_catchment(
     raw_path: Path,
     geometry_path: Path,
@@ -191,6 +199,7 @@ def read_mar_catchment(
     if hashlib.sha256(geometry_path.read_bytes()).hexdigest() != actual.location.geometry_sha256:
         raise ValueError("Catchment geometry SHA-256 mismatch")
     try:
+        _require_single_catchment(geometry_path, geometry_layer)
         rasters = import_module("ryan_library.functions.hydrology.spatial_ifd_rasters")
         catchments = import_module("ryan_library.functions.hydrology.spatial_ifd_catchments")
         np = import_module("numpy")
